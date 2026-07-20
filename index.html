@@ -69,6 +69,25 @@
         }
         .option-btn:hover { background: #ffccd5; transform: translateX(5px); }
 
+        /* Keypad Styles for Passcode Game */
+        .passcode-display {
+            background: #fff0f5; border: 2px dashed #ff70a6; border-radius: 18px;
+            font-size: 1.8rem; font-weight: bold; letter-spacing: 8px; color: #ff477e;
+            padding: 10px; margin: 15px auto; width: 90%; min-height: 55px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .keypad {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+            max-width: 280px; margin: 10px auto;
+        }
+        .key-btn {
+            background: white; border: 2px solid #ffccd5; color: #ff477e; font-size: 1.2rem;
+            font-weight: bold; padding: 12px; border-radius: 50%; width: 55px; height: 55px;
+            margin: auto; cursor: pointer; transition: all 0.15s; box-shadow: 0 4px 10px rgba(255, 112, 166, 0.15);
+        }
+        .key-btn:active { background: #ff477e; color: white; transform: scale(0.9); }
+        .key-btn.del { background: #ffe3e8; border-color: #ff70a6; font-size: 0.9rem; }
+
         /* Notification Banner Style */
         .notif-banner {
             position: fixed; top: -100px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px;
@@ -91,7 +110,6 @@
         .envelope-wrapper:hover { transform: scale(1.03); }
         .envelope-icon { font-size: 3.5rem; }
 
-        /* Shake Effect Animation */
         @keyframes shake {
             0% { transform: rotate(0deg); }
             15% { transform: rotate(-5deg) scale(1.03); }
@@ -100,6 +118,13 @@
             60% { transform: rotate(4deg); }
             75% { transform: rotate(-2deg); }
             100% { transform: rotate(0deg); }
+        }
+
+        .shake-error { animation: shakeError 0.4s ease-in-out; }
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-12px); }
+            40%, 80% { transform: translateX(12px); }
         }
 
         .radar-box {
@@ -137,7 +162,7 @@
         </div>
     </div>
 
-    <div class="container">
+    <div class="container" id="mainContainer">
 
         <!-- Screen 1: Welcome -->
         <div id="screen-1" class="screen active">
@@ -165,18 +190,47 @@
             <div class="quiz-options" id="quiz-options"></div>
         </div>
 
-        <!-- Screen 3: Completed Quiz -->
+        <!-- Screen 2.5: Mini Game - Passcode Lock -->
+        <div id="screen-passcode" class="screen">
+            <h2>🔒 ปลดล็อกจดหมายลับ</h2>
+            <p style="font-size: 0.88rem; color: #ff477e; margin-bottom: 5px; font-weight: bold;">
+                💡 วันครบรอบคือวันอะไรน้าา เดือนอะไรเอ่ย ปีไหนน้อออ?
+            </p>
+            <p style="font-size: 0.78rem; color: #777; margin-bottom: 12px;">
+                (ใส่เลข 0 ข้างหน้าด้วยน้าถ้ามีหลักเดียว เช่น 030825)
+            </p>
+            
+            <div class="passcode-display" id="passDisplay">______</div>
+            <p id="passHint" style="font-size: 0.8rem; color: #888; height: 18px;"></p>
+
+            <div class="keypad">
+                <button class="key-btn" onclick="pressKey('1')">1</button>
+                <button class="key-btn" onclick="pressKey('2')">2</button>
+                <button class="key-btn" onclick="pressKey('3')">3</button>
+                <button class="key-btn" onclick="pressKey('4')">4</button>
+                <button class="key-btn" onclick="pressKey('5')">5</button>
+                <button class="key-btn" onclick="pressKey('6')">6</button>
+                <button class="key-btn" onclick="pressKey('7')">7</button>
+                <button class="key-btn" onclick="pressKey('8')">8</button>
+                <button class="key-btn" onclick="pressKey('9')">9</button>
+                <button class="key-btn del" onclick="clearKey()">C</button>
+                <button class="key-btn" onclick="pressKey('0')">0</button>
+                <button class="key-btn del" onclick="pressKey('OK')">OK</button>
+            </div>
+        </div>
+
+        <!-- Screen 3: Completed Quiz & Envelope -->
         <div id="screen-3" class="screen">
-            <h2>🎉 ตอบครบแล้ว</h2>
+            <h2>🎉 ปลดล็อกสำเร็จ!</h2>
             
             <div class="page-photo">
                 <img src="pic2.JPG" onerror="this.src='pic2.jpg'" alt="รูปคู่">
             </div>
 
-            <p>ผ่านภารกิจเรียบร้อยแล้ว!</p>
+            <p>เก่งมากอ้วน! พัสดุปลดล็อกแล้ว</p>
             <div class="score-tag">คะแนน: 100/100</div>
             
-            <!-- Envelope Mailbox Section (Shaking Box) -->
+            <!-- Envelope Mailbox Section -->
             <div class="envelope-wrapper" onclick="playTadaSound(); nextScreen('screen-4')">
                 <div class="envelope-icon">✉️</div>
                 <div style="font-weight: bold; color: #ff477e;">คุณได้รับจดหมายฉบับใหม่!</div>
@@ -265,6 +319,10 @@
     </div>
 
 <script>
+    // 🔒 ตั้งค่ารหัสผ่านเรียบร้อย: 030825
+    const TARGET_PASSCODE = "030825"; 
+    let currentInput = "";
+
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playPopSound() {
         if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -277,6 +335,19 @@
         gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function playErrorSound() {
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(110, audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.25);
     }
 
     function playNotifSound() {
@@ -366,12 +437,7 @@
     let currentQ = 0;
     function loadQuestion() {
         if(currentQ >= quizData.length) {
-            fireConfetti();
-            nextScreen('screen-3');
-            setTimeout(() => {
-                playNotifSound();
-                document.getElementById('notifBanner').classList.add('show');
-            }, 800);
+            nextScreen('screen-passcode');
             return;
         }
         const data = quizData[currentQ];
@@ -394,6 +460,56 @@
         });
     }
     loadQuestion();
+
+    // Passcode Logic
+    function updatePassDisplay() {
+        let display = currentInput.padEnd(6, '_');
+        document.getElementById('passDisplay').innerText = display.split('').join(' ');
+    }
+
+    function pressKey(num) {
+        playPopSound();
+        if(num === 'OK') {
+            checkPasscode();
+            return;
+        }
+        if(currentInput.length < 6) {
+            currentInput += num;
+            updatePassDisplay();
+            if(currentInput.length === 6) {
+                setTimeout(checkPasscode, 200);
+            }
+        }
+    }
+
+    function clearKey() {
+        playPopSound();
+        currentInput = "";
+        document.getElementById('passHint').innerText = "";
+        updatePassDisplay();
+    }
+
+    function checkPasscode() {
+        if(currentInput === TARGET_PASSCODE) {
+            playTadaSound();
+            fireConfetti();
+            nextScreen('screen-3');
+            setTimeout(() => {
+                playNotifSound();
+                document.getElementById('notifBanner').classList.add('show');
+            }, 800);
+        } else {
+            playErrorSound();
+            const container = document.getElementById('mainContainer');
+            container.classList.add('shake-error');
+            document.getElementById('passHint').innerText = "❌ รหัสผิดนะอ้วน ลองใบ้ใหม่อีกทีซิ!";
+            document.getElementById('passHint').style.color = "#ff477e";
+            setTimeout(() => {
+                container.classList.remove('shake-error');
+                clearKey();
+            }, 500);
+        }
+    }
 
     function clickNotif() {
         document.getElementById('notifBanner').classList.remove('show');
